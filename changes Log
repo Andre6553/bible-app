@@ -10,10 +10,10 @@ When Andre asks to **sum up recent changes** or **what’s new for users**, read
 ## 2026-12-14 — Bible Search follow-up on mobile (keyboard)
 
 **For users**
-- On phones, when you tap **Continue the conversation** and the keyboard opens, the Bible Search screen now shrinks to the visible area above the keyboard so you can see what you type (no more “blind typing” behind the keyboard).
+- On phones, when you tap **Continue the conversation** and the keyboard opens, the Bible Search screen now shrinks to the area **above the keyboard** so you can see what you type. Extra chrome (header, verse chips, heading) hides while you are typing so the box stays in view.
 
 **For maintainers**
-- `useVisualViewportFit` on `.ai-research-modal` when fullscreen conversation is active; `keyboard-visible` CSS on mobile.
+- `useVisualViewportFit` always pins `.ai-research-modal` to `visualViewport` on mobile (inline `!important` geometry). Previous keyboard-inset heuristic failed when `interactive-widget=resizes-content` already shrank `innerHeight`. Child uses `height: 100%` not `100dvh`.
 
 ---
 

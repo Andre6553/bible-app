@@ -3060,38 +3060,64 @@
         touch-action: manipulation;
     }
 
-    /* Shrink the modal to the visible viewport when the software keyboard is open
-       (visualViewport hook on .ai-research-modal). Keeps the follow-up field readable. */
-    .ai-research-modal.keyboard-visible {
-        top: var(--vv-top, 0);
-        left: var(--vv-left, 0);
-        width: var(--vv-width, 100%);
-        height: var(--vv-height, 100dvh);
-        right: auto;
-        bottom: auto;
-        inset: auto;
+    /* Pin overlay to the visible viewport (inline styles from useVisualViewportFit).
+       Child must be 100% of that box — 100dvh would still sit behind the keyboard. */
+    .ai-research-modal.vv-fit {
+        align-items: stretch;
+        justify-content: flex-start;
+        overflow: hidden;
     }
 
-    .ai-research-modal.keyboard-visible .book-selector-content {
+    .ai-research-modal.vv-fit .book-selector-content {
         height: 100% !important;
         max-height: 100% !important;
+        width: 100% !important;
+        margin: 0;
     }
 
     .ai-research-modal.keyboard-visible .ai-chat-bottom-stack .ai-verse-index {
-        max-height: 52px;
-        padding-top: 6px;
-        padding-bottom: 4px;
+        display: none;
     }
 
-    .ai-research-modal.keyboard-visible .ai-chat-bottom-stack .ai-verse-index-note,
     .ai-research-modal.keyboard-visible .ai-followup-heading {
         display: none;
     }
 
-    .ai-research-modal.keyboard-visible .ai-followup-input {
-        min-height: 48px;
-        max-height: 22vh;
+    .ai-research-modal.keyboard-visible .ai-followup-section {
+        flex-direction: row;
+        align-items: stretch;
+        padding: 8px 12px;
+        padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        gap: 8px;
     }
+
+    .ai-research-modal.keyboard-visible .ai-followup-input {
+        flex: 1;
+        min-height: 52px;
+        max-height: 28vh;
+        resize: none;
+        font-size: 16px; /* avoid iOS zoom-on-focus */
+    }
+
+    .ai-research-modal.keyboard-visible .ai-followup-btn {
+        align-self: stretch;
+        max-width: 6.5rem;
+        padding: 8px 10px;
+        line-height: 1.2;
+        white-space: normal;
+    }
+
+    .ai-research-modal.keyboard-visible .ai-response-header {
+        display: none;
+    }
+}
+
+/* Stop iOS/Android from panning the page under a keyboard-fitted overlay */
+html.ai-vv-lock,
+body.ai-vv-lock {
+    overflow: hidden !important;
+    height: 100% !important;
+    overscroll-behavior: none;
 }
 
 .ai-followup-heading {

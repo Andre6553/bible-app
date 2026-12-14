@@ -2289,13 +2289,18 @@ Here are the available shortcuts to quickly ask questions:
                                                         value={followUpQuestion}
                                                         onChange={(e) => setFollowUpQuestion(e.target.value)}
                                                         onFocus={() => {
-                                                            requestAnimationFrame(() => {
+                                                            aiModalRef.current?.classList.add('keyboard-visible');
+                                                            const reveal = () => {
                                                                 followUpInputRef.current?.scrollIntoView({
-                                                                    block: 'nearest',
-                                                                    behavior: 'smooth',
+                                                                    block: 'end',
+                                                                    inline: 'nearest',
                                                                 });
-                                                            });
+                                                            };
+                                                            requestAnimationFrame(reveal);
+                                                            window.setTimeout(reveal, 350);
                                                         }}
+                                                        enterKeyHint="send"
+                                                        autoComplete="off"
                                                         onKeyDown={(e) => {
                                                             if (e.key === 'Enter' && !e.shiftKey) {
                                                                 e.preventDefault();
