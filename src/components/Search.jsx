@@ -19,6 +19,7 @@ import { useBackButton } from './BackButtonHandler';
 import { copyToClipboard } from '../utils/appUtils';
 import { shouldShowSubscriptionPromo } from '../utils/subscription';
 import { useFreeMode } from '../context/FreeModeContext';
+import { useVisualViewportFit } from '../utils/useVisualViewportFit';
 
 const AI_SESSION_KEY = 'bible_ai_session';
 const AI_RETURN_KEY = 'bible_ai_return';
@@ -167,6 +168,8 @@ function Search({ currentVersion, versions }) {
     const [copyStatus, setCopyStatus] = useState('Copy'); // 'Copy' or 'Copied!'
     const [aiChatVerseRefs, setAiChatVerseRefs] = useState([]);
     const aiHighlightedVersesRef = useRef(new Set());
+    const aiModalRef = useRef(null);
+    const followUpInputRef = useRef(null);
     const [showHelpModal, setShowHelpModal] = useState(false);
     const [searchMode, setSearchMode] = useState('exact'); // 'exact' or 'semantic'
     const [semanticResults, setSemanticResults] = useState([]); // Verses with AI reasons
@@ -182,6 +185,9 @@ function Search({ currentVersion, versions }) {
     const [isTutorialOpen, setIsTutorialOpen] = useState(false);
     const [isTutorialMode, setIsTutorialMode] = useState(false);
     const [tutorialStepIdx, setTutorialStepIdx] = useState(0);
+
+    const useAiKeyboardViewportFit = showAIModal && isAnswerExpanded && aiConversation.length > 0;
+    useVisualViewportFit(useAiKeyboardViewportFit, aiModalRef);
 
     // Context-Aware Tutorial Jumps
     useEffect(() => {
@@ -2070,6 +2076,7 @@ Here are the available shortcuts to quickly ask questions:
             {
                 showAIModal && (
                     <div
+                        ref={aiModalRef}
                         className={`book-selector-modal ai-research-modal ${aiConversation.length > 0 ? 'has-conversation' : ''}`}
                         onClick={() => { setShowAIModal(false); setIsAnswerExpanded(false); }}
                     >
@@ -2276,10 +2283,19 @@ Here are the available shortcuts to quickly ask questions:
                                                 <div className="ai-followup-section">
                                                     <div className="ai-followup-heading">{t.followUpHeading}</div>
                                                     <textarea
+                                                        ref={followUpInputRef}
                                                         className="ai-followup-input"
                                                         placeholder={t.followUpPlaceholder}
                                                         value={followUpQuestion}
                                                         onChange={(e) => setFollowUpQuestion(e.target.value)}
+                                                        onFocus={() => {
+                                                            requestAnimationFrame(() => {
+                                                                followUpInputRef.current?.scrollIntoView({
+                                                                    block: 'nearest',
+                                                                    behavior: 'smooth',
+                                                                });
+                                                            });
+                                                        }}
                                                         onKeyDown={(e) => {
                                                             if (e.key === 'Enter' && !e.shiftKey) {
                                                                 e.preventDefault();

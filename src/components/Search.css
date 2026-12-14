@@ -3059,6 +3059,39 @@
         min-height: 44px;
         touch-action: manipulation;
     }
+
+    /* Shrink the modal to the visible viewport when the software keyboard is open
+       (visualViewport hook on .ai-research-modal). Keeps the follow-up field readable. */
+    .ai-research-modal.keyboard-visible {
+        top: var(--vv-top, 0);
+        left: var(--vv-left, 0);
+        width: var(--vv-width, 100%);
+        height: var(--vv-height, 100dvh);
+        right: auto;
+        bottom: auto;
+        inset: auto;
+    }
+
+    .ai-research-modal.keyboard-visible .book-selector-content {
+        height: 100% !important;
+        max-height: 100% !important;
+    }
+
+    .ai-research-modal.keyboard-visible .ai-chat-bottom-stack .ai-verse-index {
+        max-height: 52px;
+        padding-top: 6px;
+        padding-bottom: 4px;
+    }
+
+    .ai-research-modal.keyboard-visible .ai-chat-bottom-stack .ai-verse-index-note,
+    .ai-research-modal.keyboard-visible .ai-followup-heading {
+        display: none;
+    }
+
+    .ai-research-modal.keyboard-visible .ai-followup-input {
+        min-height: 48px;
+        max-height: 22vh;
+    }
 }
 
 .ai-followup-heading {
