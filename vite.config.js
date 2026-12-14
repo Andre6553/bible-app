@@ -2,7 +2,21 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** Baked into each Vercel production build (VERCEL_* set at build time). */
+const vercelCommitFull = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || '';
+const buildMetaDefine = {
+    'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(vercelCommitFull.slice(0, 7) || 'local'),
+    'import.meta.env.VITE_BUILD_COMMIT_FULL': JSON.stringify(vercelCommitFull),
+    'import.meta.env.VITE_BUILD_BRANCH': JSON.stringify(
+        process.env.VERCEL_GIT_COMMIT_REF || process.env.GITHUB_REF_NAME || ''
+    ),
+    'import.meta.env.VITE_BUILD_TIME': JSON.stringify(new Date().toISOString()),
+    'import.meta.env.VITE_VERCEL_ENV': JSON.stringify(process.env.VERCEL_ENV || ''),
+    'import.meta.env.VITE_DEPLOYMENT_ID': JSON.stringify(process.env.VERCEL_DEPLOYMENT_ID || ''),
+};
+
 export default defineConfig({
+    define: buildMetaDefine,
     plugins: [
         react(),
         VitePWA({

@@ -7,6 +7,16 @@ When Andre asks to **sum up recent changes** or **what’s new for users**, read
 
 ---
 
+## 2026-12-14 — Profile shows latest Vercel release
+
+**For users**
+- **Profile** shows **Latest app release** (git commit, branch, and build time). Tap it on production to open the matching GitHub commit.
+
+**For maintainers**
+- `vite.config.js` embeds `VERCEL_GIT_COMMIT_*` / `VERCEL_ENV` at build time into `src/config/buildInfo.js`.
+
+---
+
 ## 2026-12-14 — Offline Bible reading (airplane)
 
 **For users**

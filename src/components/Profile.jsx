@@ -23,6 +23,7 @@ import { getActivePlan, getProgressStats } from '../services/readingPlanService'
 import './Profile.css';
 import './ReadingPlans.css';
 import { isPremiumProfile } from '../utils/subscription';
+import { formatBuildSummary, getCommitUrl } from '../config/buildInfo';
 import { useAppSettings, useFreeMode } from '../context/FreeModeContext';
 import { isAppAdmin } from '../utils/admin';
 
@@ -856,6 +857,24 @@ function Profile() {
                         <div className="status-item ready" title={`${downloadedVersions.length} Bible(s) downloaded`}>
                             <span>📖 {downloadedVersions.length} Bibles Offline</span>
                         </div>
+                    )}
+                </div>
+
+                <div className="app-build-info" title={settings.language === 'af' ? 'Git-verbindsel van hierdie Vercel-bou' : 'Git commit baked into this Vercel build'}>
+                    <span className="app-build-info-label">
+                        {settings.language === 'af' ? '🚀 Nuutste app-weergawe' : '🚀 Latest app release'}
+                    </span>
+                    {getCommitUrl() ? (
+                        <a
+                            className="app-build-info-value"
+                            href={getCommitUrl()}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            {formatBuildSummary(settings.language)}
+                        </a>
+                    ) : (
+                        <span className="app-build-info-value">{formatBuildSummary(settings.language)}</span>
                     )}
                 </div>
 
