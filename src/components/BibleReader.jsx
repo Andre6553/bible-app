@@ -73,6 +73,9 @@ function BibleReader({ currentVersion, setCurrentVersion, versions }) {
     const [verseCount, setVerseCount] = useState(0); // For verse selection grid
     const [verses, setVerses] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [isOffline, setIsOffline] = useState(
+        () => typeof navigator !== 'undefined' && navigator.onLine === false
+    );
     const [error, setError] = useState(null);
     const chapterLoadIdRef = useRef(0);
     const [showBookSelector, setShowBookSelector] = useState(false);
@@ -301,6 +304,17 @@ function BibleReader({ currentVersion, setCurrentVersion, versions }) {
 
     useEffect(() => {
         loadBooks();
+    }, []);
+
+    useEffect(() => {
+        const goOnline = () => setIsOffline(false);
+        const goOffline = () => setIsOffline(true);
+        window.addEventListener('online', goOnline);
+        window.addEventListener('offline', goOffline);
+        return () => {
+            window.removeEventListener('online', goOnline);
+            window.removeEventListener('offline', goOffline);
+        };
     }, []);
 
     // Handle navigation from search results or Profile
@@ -737,7 +751,11 @@ function BibleReader({ currentVersion, setCurrentVersion, versions }) {
             }
         } else {
             console.error("Failed to load books:", result.error);
-            setError("Failed to load Bible data. The database tables might be missing.");
+            if (result.error === 'offline_no_books') {
+                setError("You're offline and no downloaded Bible was found on this device. Connect once, open Profile, and download a translation.");
+            } else {
+                setError("Could not load the book list. If you already downloaded Bibles in Profile, tap Retry — they are stored on this device.");
+            }
         }
         setLoading(false);
     };
@@ -745,7 +763,7 @@ function BibleReader({ currentVersion, setCurrentVersion, versions }) {
     const loadChapterCount = async (bookId) => {
         const id = bookId || (selectedBook ? selectedBook.id : null);
         if (!id) return;
-        const result = await getChapterCount(id);
+        const result = await getChapterCount(id, currentVersion?.id);
         if (result.success) {
             setChapterCount(result.data);
         }
@@ -753,7 +771,7 @@ function BibleReader({ currentVersion, setCurrentVersion, versions }) {
 
     const loadVerseCount = async (bookId, chapter) => {
         if (!bookId || !chapter) return;
-        const result = await getVerseCount(bookId, chapter);
+        const result = await getVerseCount(bookId, chapter, currentVersion?.id);
         if (result.success) {
             setVerseCount(result.data);
         }
@@ -1264,7 +1282,7 @@ function BibleReader({ currentVersion, setCurrentVersion, versions }) {
                 <div className="error-content">
                     <h2>⚠️ Connection Error</h2>
                     <p>{error}</p>
-                    <p className="error-hint">Please check if the `books` table exists in Supabase.</p>
+                    <p className="error-hint">Downloaded translations live on this phone in Profile → Offline. The reader does not need the internet once a Bible is downloaded.</p>
                     <button className="btn-primary" onClick={loadBooks}>Retry</button>
                 </div>
             </div>
@@ -1359,6 +1377,11 @@ function BibleReader({ currentVersion, setCurrentVersion, versions }) {
         <div className={`bible-reader ${planContext ? 'plan-reading-layout' : ''}`}>
             {/* Header */}
             <div className="bible-header">
+                {isOffline && (
+                    <div className="offline-reading-banner" role="status">
+                        Offline — reading downloaded Bibles
+                    </div>
+                )}
                 <div className="header-top">
                     <div className="header-left">
                         <button className="info-btn icon-btn" onClick={() => setShowInfo(true)} title="App Info">ℹ️</button>

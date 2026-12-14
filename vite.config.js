@@ -75,10 +75,11 @@ export default defineConfig({
                         urlPattern: /^https:\/\/fikjnvkzhemamtlwsrin\.supabase\.co\/.*/i,
                         handler: 'NetworkFirst',
                         options: {
-                            cacheName: 'bible-api-cache-v12-2', // Bumped to force update for v12.2 logic
+                            cacheName: 'bible-api-cache-v13-offline',
+                            networkTimeoutSeconds: 3,
                             expiration: {
-                                maxEntries: 100,
-                                maxAgeSeconds: 60 * 60 * 24 // 24 hours
+                                maxEntries: 80,
+                                maxAgeSeconds: 60 * 60 * 24 * 7
                             },
                             cacheableResponse: {
                                 statuses: [0, 200]

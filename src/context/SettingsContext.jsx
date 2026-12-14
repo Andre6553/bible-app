@@ -100,6 +100,7 @@ export const SettingsProvider = ({ children }) => {
     // 2. Fetch from Supabase
     const fetchRemoteSettings = async (userId) => {
         if (!userId || userId === lastFetchedUserId.current) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         lastFetchedUserId.current = userId;
 
         try {
@@ -171,6 +172,11 @@ export const SettingsProvider = ({ children }) => {
     }, [user]);
 
     const fetchProfile = async (userId) => {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            setProfileLoading(false);
+            return;
+        }
+
         try {
             const { data, error } = await supabase
                 .from('user_profiles')

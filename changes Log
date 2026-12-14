@@ -7,6 +7,18 @@ When Andre asks to **sum up recent changes** or **what’s new for users**, read
 
 ---
 
+## 2026-12-14 — Offline Bible reading (airplane)
+
+**For users**
+- Downloaded Bibles now open **without the internet**. On a plane (or any offline phone), the reader uses the copies stored on the device instead of waiting for the server.
+- An **Offline** bar appears at the top while you have no connection.
+
+**For maintainers**
+- Root cause: `getBooks` / chapter counts hit Supabase first and could hang in airplane mode before IndexedDB was used. Workbox `NetworkFirst` on all Supabase URLs had no `networkTimeoutSeconds`.
+- Fix: skip network when `navigator.onLine === false`; reconstruct books from IndexedDB; 8s fetch timeout; SW timeout 3s; stop auth auto-refresh while offline.
+
+---
+
 ## 2026-12-14 — Bible Search follow-up on mobile (keyboard)
 
 **For users**

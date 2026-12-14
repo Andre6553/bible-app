@@ -159,12 +159,75 @@ export const downloadVersion = async (versionId, onProgress) => {
         onProgress?.(100);
         console.log(`✅ Verified & Saved ${versionId} (${allVerses.length} verses, ${(sizeBytes / 1024 / 1024).toFixed(2)} MB)`);
 
+        try {
+            localStorage.setItem('bible_books_cache', JSON.stringify(shapeBooksList(books)));
+        } catch (e) {
+            console.warn('Could not cache books list after download', e);
+        }
+        requestPersistentStorage();
+
         return { success: true, sizeBytes, verseCount: allVerses.length };
     } catch (err) {
         console.error('❌ Offline Download Failed:', err);
         return { success: false, error: err.message };
     }
 };
+
+function shapeBooksList(books = []) {
+    const oldTestament = books.filter((book) => book.testament === 'OT');
+    const newTestament = books.filter((book) => book.testament === 'NT');
+    return { oldTestament, newTestament, all: books };
+}
+
+export function chapterCountFromBook(book) {
+    if (!book?.chapters) return 0;
+    const nums = Object.keys(book.chapters).map(Number).filter((n) => Number.isFinite(n));
+    return nums.length ? Math.max(...nums) : 0;
+}
+
+export async function getOfflineBooks() {
+    try {
+        const db = await initDB();
+        const all = await db.getAll(STORE_NAME);
+        if (!all.length) return null;
+        const record = all.reduce((best, version) => (
+            (version.books?.length || 0) > (best.books?.length || 0) ? version : best
+        ), all[0]);
+        const books = (record.books || []).map(({ chapters, ...book }) => book);
+        if (!books.length) return null;
+        return shapeBooksList(books);
+    } catch (err) {
+        console.error('Error reading offline books:', err);
+        return null;
+    }
+}
+
+export async function getOfflineChapterCount(bookId, versionId) {
+    try {
+        const db = await initDB();
+        let record = versionId ? await db.get(STORE_NAME, versionId) : null;
+        if (!record) {
+            const all = await db.getAll(STORE_NAME);
+            record = all[0];
+        }
+        if (!record?.books) return 0;
+        const book = record.books.find((b) => b.id == bookId);
+        return chapterCountFromBook(book);
+    } catch (err) {
+        console.error('Error reading offline chapter count:', err);
+        return 0;
+    }
+}
+
+export async function requestPersistentStorage() {
+    try {
+        if (navigator.storage?.persist) {
+            await navigator.storage.persist();
+        }
+    } catch (err) {
+        console.warn('Persistent storage request failed', err);
+    }
+}
 
 /**
  * Get a chapter from offline storage

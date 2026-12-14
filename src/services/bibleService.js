@@ -7,6 +7,54 @@ import { logEvent } from './analyticsService';
 
 export { SUPPORTED_VERSIONS };
 
+const BOOKS_CACHE_KEY = 'bible_books_cache';
+
+function isBrowserOffline() {
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+function shapeBooks(data = []) {
+    const oldTestament = data.filter((book) => book.testament === 'OT');
+    const newTestament = data.filter((book) => book.testament === 'NT');
+    return { oldTestament, newTestament, all: data };
+}
+
+function readBooksCache() {
+    try {
+        const cached = localStorage.getItem(BOOKS_CACHE_KEY);
+        if (!cached) return null;
+        const data = JSON.parse(cached);
+        if (data?.all?.length) return data;
+    } catch (e) {
+        console.warn('Error reading books cache', e);
+    }
+    return null;
+}
+
+function writeBooksCache(data) {
+    try {
+        localStorage.setItem(BOOKS_CACHE_KEY, JSON.stringify(data));
+    } catch (e) {
+        console.warn('Error writing books cache', e);
+    }
+}
+
+async function booksFromLocal() {
+    const cached = readBooksCache();
+    if (cached) return cached;
+    try {
+        const { getOfflineBooks } = await import('./offlineService');
+        const offline = await getOfflineBooks();
+        if (offline?.all?.length) {
+            writeBooksCache(offline);
+            return offline;
+        }
+    } catch (e) {
+        console.warn('Error reading offline books', e);
+    }
+    return null;
+}
+
 /**
  * Bible Service - Handles all Bible data operations with Supabase
  */
@@ -20,10 +68,20 @@ export const getVersions = async () => {
 };
 
 /**
- * Get all books grouped by testament
- * Uses localStorage caching for offline access
+ * Get all books grouped by testament.
+ * Offline: localStorage, then IndexedDB downloads. Never wait on the network
+ * when the browser reports offline (airplane mode).
  */
 export const getBooks = async () => {
+    if (isBrowserOffline()) {
+        const local = await booksFromLocal();
+        if (local) {
+            console.log('📴 Serving books from offline storage');
+            return { success: true, data: local };
+        }
+        return { success: false, error: 'offline_no_books' };
+    }
+
     try {
         const { data, error } = await supabase
             .from('books')
@@ -32,37 +90,19 @@ export const getBooks = async () => {
 
         if (error) throw error;
 
-        // Group by testament
-        const oldTestament = data.filter(book => book.testament === 'OT');
-        const newTestament = data.filter(book => book.testament === 'NT');
-
         const result = {
             success: true,
-            data: {
-                oldTestament,
-                newTestament,
-                all: data
-            }
+            data: shapeBooks(data)
         };
-
-        // Cache the result for offline use
-        localStorage.setItem('bible_books_cache', JSON.stringify(result.data));
-
+        writeBooksCache(result.data);
         return result;
     } catch (error) {
         console.error('Error fetching books, trying offline cache:', error);
-
-        // Fallback to cache
-        try {
-            const cached = localStorage.getItem('bible_books_cache');
-            if (cached) {
-                console.log('Serving books from cache');
-                return { success: true, data: JSON.parse(cached) };
-            }
-        } catch (e) {
-            console.warn('Error reading books cache', e);
+        const local = await booksFromLocal();
+        if (local) {
+            console.log('Serving books from cache');
+            return { success: true, data: local };
         }
-
         return { success: false, error: error.message };
     }
 };
@@ -103,6 +143,10 @@ export const getChapter = async (bookId, chapter, versionId = 'KJV') => {
         }
     } catch (e) {
         console.warn('Error checking offline storage', e);
+    }
+
+    if (isBrowserOffline()) {
+        return { success: false, error: 'offline_no_chapter', data: [] };
     }
 
     // 3. Fetch from network
@@ -208,7 +252,22 @@ export const getChapterWithFallback = async (bookId, chapter, versionId = 'KJV',
  * Get chapter count for a specific book
  * Falls back to offline storage if online fetch fails
  */
-export const getChapterCount = async (bookId) => {
+export const getChapterCount = async (bookId, versionId) => {
+    const fromOffline = async () => {
+        try {
+            const { getOfflineChapterCount } = await import('./offlineService');
+            const maxChapter = await getOfflineChapterCount(bookId, versionId);
+            if (maxChapter > 0) return { success: true, data: maxChapter };
+        } catch (offlineErr) {
+            console.error('Offline fallback for chapter count failed:', offlineErr);
+        }
+        return null;
+    };
+
+    if (isBrowserOffline()) {
+        return (await fromOffline()) || { success: false, error: 'offline' };
+    }
+
     try {
         const { data, error } = await supabase
             .from('verses')
@@ -224,36 +283,7 @@ export const getChapterCount = async (bookId) => {
         };
     } catch (error) {
         console.warn('Error fetching chapter count from network:', error);
-
-        // Fallback to offline storage
-        try {
-            const { getDownloadedVersions, getOfflineChapter } = await import('./offlineService');
-            const versions = await getDownloadedVersions();
-
-            // Check through downloaded versions to find max chapter for this book
-            let maxChapter = 0;
-            if (versions && versions.length > 0) {
-                // Try checking chapters sequentially using getOfflineChapter until it returns null
-                // This is a rough estimation since we don't have a direct offline metadata query.
-                // Assuming typical max chapters a book can have is 150 (Psalms)
-                for (let c = 1; c <= 150; c++) {
-                    const chData = await getOfflineChapter(bookId, c, versions[0].version_id);
-                    if (chData && chData.length > 0) {
-                        maxChapter = c;
-                    } else if (c > 1) {
-                        // Missing chapter encountered, likely reached the end
-                        break;
-                    }
-                }
-                if (maxChapter > 0) {
-                    return { success: true, data: maxChapter };
-                }
-            }
-        } catch (offlineErr) {
-            console.error('Offline fallback for chapter count failed:', offlineErr);
-        }
-
-        return { success: false, error: error.message };
+        return (await fromOffline()) || { success: false, error: error.message };
     }
 };
 
@@ -261,7 +291,30 @@ export const getChapterCount = async (bookId) => {
  * Get verse count for a specific chapter
  * Falls back to offline storage if online fetch fails
  */
-export const getVerseCount = async (bookId, chapter) => {
+export const getVerseCount = async (bookId, chapter, versionId) => {
+    const fromOffline = async () => {
+        try {
+            const { getDownloadedVersions, getOfflineChapter } = await import('./offlineService');
+            let vid = versionId;
+            if (!vid) {
+                const versions = await getDownloadedVersions();
+                vid = versions[0]?.version_id;
+            }
+            if (!vid) return null;
+            const chData = await getOfflineChapter(bookId, chapter, vid);
+            if (chData && chData.length > 0) {
+                return { success: true, data: Math.max(...chData.map((v) => v.verse)) };
+            }
+        } catch (offlineErr) {
+            console.error('Offline fallback for verse count failed:', offlineErr);
+        }
+        return null;
+    };
+
+    if (isBrowserOffline()) {
+        return (await fromOffline()) || { success: false, error: 'offline' };
+    }
+
     try {
         const { data, error } = await supabase
             .from('verses')
@@ -278,25 +331,7 @@ export const getVerseCount = async (bookId, chapter) => {
         };
     } catch (error) {
         console.warn('Error fetching verse count from network:', error);
-
-        // Fallback to offline storage
-        try {
-            const { getDownloadedVersions, getOfflineChapter } = await import('./offlineService');
-            const versions = await getDownloadedVersions();
-
-            if (versions && versions.length > 0) {
-                const chData = await getOfflineChapter(bookId, chapter, versions[0].version_id);
-                if (chData && chData.length > 0) {
-                    // Find the max verse number in the chapter array
-                    const maxVerse = Math.max(...chData.map(v => v.verse));
-                    return { success: true, data: maxVerse };
-                }
-            }
-        } catch (offlineErr) {
-            console.error('Offline fallback for verse count failed:', offlineErr);
-        }
-
-        return { success: false, error: error.message };
+        return (await fromOffline()) || { success: false, error: error.message };
     }
 };
 
@@ -1121,6 +1156,8 @@ let lastReadingLog = {
  * Log a Bible reading entry and sync "Last Read" state to cloud
  */
 export const logBibleReading = async (bookId, chapter) => {
+    if (isBrowserOffline()) return;
+
     try {
         // Prevent duplicate logs within 60 seconds for the same chapter
         const now = Date.now();
@@ -1135,16 +1172,18 @@ export const logBibleReading = async (bookId, chapter) => {
 
         const userId = await getUserId();
 
-        // 1. Log to historical table
-        supabase.from('bible_reading_logs').insert({
-            user_id: userId,
-            book_id: bookId,
-            chapter: chapter,
-            device_info: navigator.userAgent,
-            ip_address: getCapturedIp()
-        }).then(({ error }) => {
-            if (error) console.warn('❌ Error logging Bible reading:', error);
-        });
+        // 1. Log to historical table (signed-in only — guests lack JWT for RLS)
+        if (!userId.startsWith('user_')) {
+            supabase.from('bible_reading_logs').insert({
+                user_id: userId,
+                book_id: bookId,
+                chapter: chapter,
+                device_info: navigator.userAgent,
+                ip_address: getCapturedIp()
+            }).then(({ error }) => {
+                if (error) console.warn('❌ Error logging Bible reading:', error);
+            });
+        }
 
         // 2. Sync to "Last Read" state in user_profiles
         // We do this in background to avoid blocking
